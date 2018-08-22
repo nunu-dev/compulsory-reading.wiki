@@ -56,7 +56,6 @@ int fileAgeInDays;
 앞서 언급했듯이 프로그래머는 자신의 코드를 보는 시간이 더 길다. 따라서 다시 보더라도 변수나 함수의 역할이 명확하도록 코드를 작성해야한다.
 
 ```java
-// 
 public List<int[]> getThem() {
   List<int[]> list1 = new ArrayList<int[]>();
   for(int[] x : theList)
