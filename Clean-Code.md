@@ -81,7 +81,7 @@ public List<int[]> getThem() {
 
 그렇다면 더 나아진 코드는 어떤 식일까.
 
-```
+```java
 public List<int[]> getFlaggedCall() {
   List<int[]> flaggedCells = new ArrayList<int[]>();
   for (int[] cell : gameBoard)
