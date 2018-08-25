@@ -164,6 +164,282 @@ public static void copyChars(char source[], char destination[]) {
 
 ## Chapter3 - 함수
 
+어떤 프로그램이든 가장 기본적인 단위가 함수다. 이 장은 함수를 잘 만드는 법을 소개한다. 주요 내용은 아래와 같다.
+
+- 의도를 분명히 표현하는 함수 구현하는 방법이 무엇일까
+- 함수에 어떤 속성을 부여해야 **처음 읽는 사람이** 프로그램 내부를 직관적으로 파악 할 수 있을까
+
+### 작게 만들어라
+
+함수를 만드는 첫번째 규칙은 '작게'다. 함수를 만드는 둘째 규칙은 '더 작게'다. 각 함수가 이야기 하나를 표현하고, 각 함수가 멋지게 다음  무대를 준비해야한다.
+
+### 블록과 들여쓰기
+
+다시 말해, if/else/while 문 등에 들어가는 블록은 한 줄이어야 한다는 의미다. 이말은 중첩 구조가 생길만큼 함수가 커져서는 안된다는 것이며, **함수에서 들여쓰기 수준은 1단이나 2단을 넘어서면 안된다.**
+
+### 한 가지만 해라
+
+> 함수는 한 가지를 해야한다. 그 한 가지를 '잘' 해야한다. 그 한 가지'만을' 해야한다.
+
+여기서 문제라면 그 '한 가지'가 무엇인지 알기 어렵다는 점이다. 판단 기준은 아래와 같다.
+
+1. 지정된 함수 이름 아래서 추상화 수준이 하나인 단계만 수행한다면 그 함수는 한 가지 작업만 한다.
+2. 단순히 다른 표현이 아니라 의미 있는 이름으로 다른 함수를 추출할 수 있다면, 그 함수는 여러 작업을 하는 셈이다.
+
+### 위에서 아래로 코드 읽기: **내려가기 규칙**
+
+코드는 위에서 아래로 이야기처럼 읽혀야 좋다. 한 함수 다음에는 추상화 수준이 한 단계 낮은 함수가 온다.
+
+### Switch 문
+
+switch문은 작게 만들기 어렵다(당연히 if/else가 여럿 이어지는 구문도 포함된다) 또한 '한 가지' 작업만 하는 switch 문도 만들기 어렵다. 본질적으로 switch 문은 N가지를 처리한다. 하지만 각 switch문을 저차원 클래스에 숨기고 절대로 반복하지 않는 방법은 있다. 바로 다형성을 이용하는 것이다.
+
+```java
+public Money calculatePay(Employee e)
+throws InvalidEmployeeType {
+  switch (e.type) {
+    case COMMISSIONED:
+      return calculateCommissionedPay(e);
+    case HOURY:
+      return calculateHourlyPay(e);
+    case SALARIED:
+      return calculateSalariedPay(e);
+    default:
+      throw new InvalidEmployeeType(e.type);
+  }
+}
+``` 
+
+위 함수는 다음과 같은 문제가 있다.
+
+1. 함수가 길다. 새 직원 유형을 추가하면 더 길어진다.
+2. '한 가지' 작업만 수행하지 않는다.
+3. SRP(Single Responsibility Principle)를 위반한다. 코드를 변경할 이유가 어렷이기 때문이다.
+4. OCP(OPEN Closed Principle)를 위반한다. 새 직원 유형을 추가할 때 마다 코드를 변경하기 때문이다
+5. 가장 심각한 문제점은, 위 함수 구조가 동일한 함수가 무한정 존재한다는 사실이다. 예를 들어 isPayday(Employee e, Date date) 또는 deliverPay(Employee e, Money pay) 등, 가능성은 무한하다.
+
+이와 같은 문제점을 해결한 코드를 살펴보자.
+
+```java
+public abstract class Employee {
+  public abstract boolean isPayday();
+  public abstract Money calculatePay();
+  public abstract void deliverPay(Money pay);
+}
+----------------------------
+public interface EmployeeFactory {
+  public Employee makeEmployee(EmployeeRecord r) throws InvalidEmployeeType;
+}
+----------------------------
+public class EmployeeFactoryImpl implements EmployeeFactory {
+  public Employee makeEmployee(EmployeeRecord r) throws InvalidEmployeeType {
+  switch (r.type) {
+    case COMMITSSIONED:
+      return new CommissionedEmployee(r);
+    case HOURLY:
+      return new HourlyEmployee(r);
+    case SALARIED:
+      return new SalariedEmployee(r);
+    default:
+      throw new InvalidEmployeeType(r.type)
+  }
+}
+```
+
+### 서술적인 이름을 사용하라!
+
+1. 좋은 이름이 주는 가치는 아무리 강조해도 지나치지 않다. 이름이 길어도 괜찮다. 길고 서술적인 이름이 짧고 어려운 이름보다 좋다.
+2. 이름을 붙일 때는 일관성이 있어야한다. 모듈 내에서 함수 이름은 같은 문구, 명사, 동사를 사용한다. 예) includeSetUpAndTeardownPages, includeSetupPages, includeSuiteSetupPage, includeSetupPage 등
+
+### 함수 인수
+
+- 함수에서 이상적인 인수 개수는 순서대로 0개(무항), 1개(단항), 2개(이항) 순이다. 3개(삼항)은 가능한 피하고, 4개(다항) 이상은 특별한 이유가 필요하다
+- 최선은 입력 인수가 없는 경우이며, 차선은 입력 인수가 1개뿐인 경우이다.
+- SetupTeardownIncluder.render(pageData)는 이해하기 아주 쉽다. pageData 객체 내용을 렌더링 하겠다는 뜻이다.
+
+### 많이 쓰는 단항 형식
+
+함수에 인수 1개를 넘기는 이유로 가장 흔한 경우는 두 가지이다.
+
+1. 인수에게 질문을 던지는 경우(예 - boolean fileExists("MyFile"))
+2. 인수를 뭔가로 변환해 결과를 반환하는 경우(예 - InputStream fileOpen("MyFile"))
+
+위의 경우가 아니라면 단항 함수는 가급적 피한다. 예를 들어, void includeSetupPageInto(StringBuffer pageText)는 피한다. 변환 함수에서 출력값을 사용하면 혼란을 일으킨다.
+
+### 플래그 인수
+
+플래그 인수는 추하다. 함수로 부울값을 넘기는 것은 끔찍하다. 이는 함수가 한꺼번에 여러가지를 처리한다고 대놓고 공표하는 셈이다. 즉, 플래그가 참이면 이걸하고 거짓이면 저걸한다는 말이다.
+
+플래그를 넘기지 말고, 별도의 두개의 함수로 나눠야 마땅하다. (예 - render(boolean isSuite) -> renderForSuite(), renderForSignleTest())
+
+### 이항 함수
+
+- 일반적으로 인수가 2개인 함수는 인수가 1개인 함수보다 이해하기 어렵다.(예 - writeField(name) vs writefield(outputStream, name)) 이 경우 이항 함수의 처리 방법은 다음과 같다.
+  1. writeField 메서드를 outputStream 클래스 구성원으로 만들어 outputStream.writeField(name)으로 호출한다. 
+  2. outputStream을 현재 클래스 구성원 변수로 만들어 인수로 넘기지 않는다. 
+  3. FieldWriter라는 새 클래스를 만들어서 구성자에서 outputStream을 받고 write 매서드를 구현한다.
+
+- 물론 이항 함수가 적절한 경우도 있다(예 Point p = new Point(0,0)). 이는 인수 2개가 한 값을 표현하며, 두 요소에는 자연적인 순서가 있기때문이다.
+
+- 이항 함수가 무조건 나쁜것은 아니지만 프로그램 작성시 위험이 따른다는 사실을 인지해야한다.
+
+### 삼항 함수
+
+인수가 3개인 함수는 2개인 함수보다 훨씬 더 이해하기 어렵다. 따라서 이때는 신중히 고려해야한다.
+
+인수 2,3개가 필요하다면 일부 독자적인 클래스 변수로 선언할 가능성을 짚어본다.
+
+```java
+Circle makeCircle(double x, double y, double radius);
+Circle makeCircle(Point center, double radius);
+```
+
+이를 눈속임이라 여길지 모르지만, x와 y를 묶었듯이 변수를 묶어 넘기려면 이름을 붙여야하므로 결국 개념을 표현하게 된다.
+
+### 동사와 키워드
+
+함수의 의도나 인수의 순서와 의도를 제대로 표현하려면 좋은 함수 이름이 필수다. **단항 함수는 함수와 인수가 동사/명사 쌍을 이루어야한다.**
+
+예) write(name)은 누구나 곧바로 이해한다. 좀 더 나은 이름은 writeField(name)이다.
+
+### 부수 효과(Side Effect)를 일으키지 마라!
+
+> 부수 효과는 거짓말이다. 함수에서 한가지를 하겠다고 약속하고선 남몰래 다른 짓도 하니까.
+
+부수 효과는 시간적인 결합(temporal coupling)이나 순서 종속성(order dependency)을 초래한다. 아래는 부수효과를 일으키는 코드의 예이다
+
+```java
+public class UserValidator {
+  private Cryptographer cryptographer;
+
+  public boolean checkPassword(String userName, String password) {
+    User user = UserGateway.findByName(userName);
+    if (user != User.NULL) {
+      String codedPhrase = user.getPhraseEncodedByPassword();
+      String phrase = cryptographer.decrypt(codedPhrase, password);
+      if("Valid Password".equals(phrase)) {
+        Session.initialize();
+        return true;
+      }
+    }
+    return false;
+  }
+}
+```
+
+위의 코드는 함수 표준 알고리즘을 사용해 userName과 password를 확인한다. 두 인수가 올바르면 true, 아니면 false를 반환한다.
+
+문제는 다음과 같다.
+
+Session.initialize() 호출이 있는데 checkPassword 함수는 이름 그대로 암호를 확인한다. 이름만 봐서는 세션을 초기화 한다는 사실이 드러나지 않는다. 따라서 사용자가 인증 절차를 통해 기존 세션 정보를 지워버릴 위험에 처한다.
+
+이런 부수 효과가 시간적인 결합을 초래하는데, 즉, checkPassword 함수는 세션을 초기화해도 괜찮은 특정 상황에서만 호출이 가능하다.
+
+따라서 checkPasswordAndInitializeSession이라는 이름이 훨씬좋다.(함수가 한 가지만 한다는 규칙은 위배)
+
+### 명령과 조회를 분리하라!
+
+함수는 뭔가 수행하거나 뭔가에 답하거나 둘 중 하나만 해야한다. 둘 다 하면 혼란을 초래하는데, 그 예는 다음과 같다.
+
+```java
+public boolean set(String attribute, String value);
+```
+
+이 함수는 이름이 attribute인 속성을 찾아 값을 value로 설정한 후 성공하면 true를 반환하고 실패하면 false를 반환한다. 따라서 다음과같은 괴상한 코드가 동반된다
+
+```java
+if (set("username", "unclebob"))...
+```
+
+사용자가 헷갈리는 이유는 함수를 호출하는 코드만 봐서는 의미가 모호하기 때문이다. set이라는 단어가 동사인지 형용사인지 분간이 어렵다. 진짜 해결책은 명령과 조회를 분리해 혼란을 애초에 뿌리뽑는 방법이다.
+
+```
+if(attributeExists("username")) {
+  setAttribute("username", "unclebob")
+  ...
+}
+```
+
+### 오류 코드보다는 예외를 사용하라!
+
+```java
+if(deletePage(page) == E_OK)
+```
+
+위 코드는 동사/형용사 혼란을 일으키지 않는 대신 여러 단계로 중첩되는 코드를 야기한다. 오류 코드는 반환하면 호출자는 오류 코드를 곧바로 처리해야 하다는 문제 부딪힌다.
+
+아래의 두 코드를 비교해보자
+
+```java
+// 오류 코드 반환
+if(deletePage(page) == E_OK) {
+  if(registry.deleteReference(page.name) == E_OK) { 
+    if(configKeys.deleteKey(page.name.makeKey()==E_OK)){
+      logger.log("page deleted");
+    } else {
+      logger.log("configKey not deleted");
+    }
+  }
+  else {
+    logger.log("deletedReference form registry fail");
+  }
+  else{
+    logger.log("delete failed");
+    return E_ERROR;
+  }
+}
+
+// 예외 처리
+try {
+  deletePage(page);
+  registry.deleteReference(page.name);
+  configKeys.deleteKey(page.name.makeKey());
+}
+catch (Exception e) {
+  logger.log(e.getMessage());
+}
+```
+
+### Try/Catch 블록 뽑아내기
+
+try/catch 블록은 코드 구조에 혼란을 일으키고 정상 동작과 오류 처리 동작을 뒤섞는다. 그러브로 try/catch 블록을 별도 함수로 뽑아내는 편이 좋다.
+
+```java
+// bad
+public void delete(Page page) {
+  try {
+    deletePageAndAllReference(page);
+  }
+  catch (Exception e) {
+    logError(e);
+  }
+}
+
+// good
+private void deletePageAndAllReference(Page page) throws Exception {
+  deletePage(page);
+  registry.deleteReference(page.name);
+  configKeys.deleteKey(page.name.makeKey());
+}
+
+private void logError(Exception e) {
+  logger.log(e.getMessage())
+}
+```
+
+### 반복하지 마라
+
+반복하면 발생하는 문제점은 다음과 같다.
+
+1. 다른 코드와 섞이면서 모양새가 조금 달라진다.
+2. 코드 길이가 늘어난다.
+3. 알고리즘이 변하면 여러곳을 손봐야한다.
+4. 어느 한곳이라도 빠뜨리면 오류가 발생한다.
+
+### 그래서 함수를 어떻게 짜죠?
+
+> 소프트웨어를 짜는 행위는 글짓기와 비슷해서 논문이나 기사를 작성할때 처럼 먼저 생각을 기록한 후 읽기 좋게 다듬는다. 즉, 서투른 코드를 작성후에 빠짐없이 테스트하는 단위 테스트 케이스를 만든다. 그런 다음 코드를 다듬고, 함수를 만들고, 이름을 바꾸고, 중복을 제거하며, 메서드를 줄이고, 순서를 바꾼다. **이 와중에도 코드는 항상 단위 테스트를 통과한다.**
+
 ## Chapter4 - 주석
 
 ## Chapter5 - 형식 맞추기
