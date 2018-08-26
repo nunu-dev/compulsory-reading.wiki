@@ -576,6 +576,178 @@ return buildList(text.substring(match.end()))
 
 ## Chapter6 - 객체와 자료 구조
 
+### 자료 추상화
+
+아래의 두가지 예를 보도록 하자
+
+```java
+// 구체적인 Point 클래스
+public class Point {
+  public double x;
+  public double y;
+}
+
+// 추상적인 Point 클래스
+public interface Point {
+  double getX();
+  double getY();
+  void setCartesian(double x, double y);
+  double getR();
+  double getTheta();
+  void setPolar(double r, double theta);
+}
+```
+
+구체적인 Point 클래스는 구현을 노출한다. 이는 변수를 private으로 선언했더라도 각 값을 getter와 setter로 노출 했으므로 구현을 외부로 노출하는 셈이다.
+
+이에 반해 추상적인 Point 클래스는 사용자가 구현을 모른채 자료의 핵심을 조작하는 예제이다.
+
+다른 사례를 보도록 하자
+
+```java
+// 구체적인 Vehicle 클래스
+public interface Vehicle {
+  double getFuelTankCapacityInGallons();
+  double getGallonsOfGasoline();
+}
+
+// 추상적인 Vehicle 클래스
+public interface Vehicle {
+  double getPercentFuelRemaining();
+}
+```
+
+구체적인 Vehicle 클래스는 자동차 연료 상태를 구체적인 숫자롱 ㅏㄹ려주지만 추상적인 Vehicle 클래스는 연료 상태를 백분율이라는 추상적인 개념으로 알려준다. 
+
+이처럼 자료를 세세하게 공개하기 보다는 추상적인 개념으로 표현하는 편이 좋다. 아무 생각없이 조회/설정 함수를 추가하는 방법이 가장 나쁘다.
+
+### 절차 지향 vs 객체 지향
+
+> (자료 구조를 사용하는) 절차적인 코드는 기조 자료구조를 변경하지 않으면서 새 함수를 추가하기 쉽다. 반면, 객체 지향 코드는 기존 함수를 변경하지 않으면서 새 클래스를 추가하기 쉽다.
+
+> 절차적인 코드는 새로운 자료를 구조를 추가하기 어렵다. 그러려면 도든 함수를 고쳐야한다. 객체지향 코드는 새로운 함수를 추가하기 어렵다. 그러려면 모든 클래스를 고쳐야한다.
+
+위의 명제를 바탕으로 아래의 예제 코드를 보도록 하자. 예제 코드는 세 가지 도형에 대한 Geometry 클래스를 절차 지향으로 구현한 클래스이다.
+
+```java
+public class Square {
+  public Point topLeft;
+  public double side;
+}
+
+public class Rectangle {
+  public Point topLeft;
+  public double height;
+  public double width;
+}
+
+public class Circle {
+  public Point center;
+  public double radius;
+}
+
+public class Geometry {
+  public final double PI = 3.141592653589793;
+
+  public double area(Object shape) throws NoSuchException {
+    if(shape instanceof Square) {
+      Square s = (Square)shape;
+      return s.side * s.side;
+    }
+    else if (shape instanceof Rectangle) {
+      Rectangle r = (Rectangle)shape;
+      return r.height * r.width;
+    }
+    else if (shape instanceof Circle) {
+      Circle c = (Circle)shape;
+      return PI * c.radius * c.radius;
+    }
+    throw new NoSuchShapeException();
+  }
+}
+```
+
+아래는 객체 지향적 프로그래밍 방식이다
+
+```java
+public class Square implements Shape {
+  private Point topLeft;
+  private double side;
+
+  public double area() {
+    return side * side;
+  }
+}
+
+public class Rectangle implements Shape {
+  private Point topLeft;
+  private double height;
+  private double width;
+
+  public double area() {
+    return height * width;
+  }
+}
+
+public class Circle implements Shape {
+  private Point center;
+  private double radius;
+  public final double PI = 3.141592653589793;
+
+  public double area() {
+    return PI * radius * radius;
+  }
+}
+```
+
+### 디미터 법칙
+
+> 모듈은 자신이 조작하는 객체의 속사정을 몰라야한다.
+
+좀 더 정확히 표현하자면, "클래스 C의 메서드 f는 다음곽 ㅏㅌ은 객체의 메서드만 호출해야 한다"고 주장한다.
+
+- 클래스 C
+- f가 생성한 객체
+- f 인수로 넘어온 객체
+- C 인스턴스 변수에 저장된 객체
+
+하지만 위 객체에서 허용된 메서드가 반환하는 객체의 메서드는 호출하면 안된다. 
+
+### 기차 충돌(train wreck)
+
+```java
+final String outputDir = ctxt.getOptions().getScratchDir().getAbsolutePath();
+```
+
+다음 코드는 디미터 법칙을 어기는듯 보인다. 흔히 위와 같은 코드를 여러 객차가 한 줄로 이어진 기차처럼 보이기에, 기차 충돌이라고 한다. 일반적으로 조잡하다고 여겨지므로 피하는것이 좋다. 
+
+위 코드는 다음과 같이 나누자
+
+```java
+Options opts = ctxt.getOptions();
+File scratchDir = opts.getScratchDir();
+final String outputDir = scratchDir.getAbsolutePate();
+```
+
+위의 코드가 디미터 법칙을 위반하는지 여부는 ctxt, Options, ScratchDir이 객체인지 자료 구조인지에 따라 다르다. 객체인 경우 내부 구조를 숨겨야하므로 디미터 법칙이 위반되지만, 자료 구조는 당연히 내부 구조를 노출하므로 디미터 법칙이 적용되지 않는다.
+
+코드를 다음과 같이 공개 변수로 표현한다면 디미터 법칙을 거론할 필요가 없어진다.
+
+```
+final String outputDir = ctxt.options.scratchDir.absolutePath;
+```
+
+### 자료 전달 객체(Data Transfer Object - DTO)
+
+자료 구조체의 전형적인 형태는 공개 변수가 있고 함수가 없는 클래스다. 이런 자료 구조체를 자료 전달 객체라고 한다.
+
+좀 더 일반적인 형태는 빈(bean) 구조다. 빈은 비공개 변수를 조회/설정 함수로 조작한다. 일종의 사이비 캡슐화로, 별다른 이익을 제공하지 않는다.
+
+### 활성 레코드
+
+활성 레코드는 DTO의 특수한 형태다. 공개 변수가 있거나 비공개 변수에 조회/설정 함수가 있는 자료구조지만, 대개 save나 find 같은 탐색 함수도 제공한다.
+
+
 ## Chapter7 - 오류 처리
 
 ## Chapter8 - 경계
