@@ -750,6 +750,122 @@ final String outputDir = ctxt.options.scratchDir.absolutePath;
 
 ## Chapter7 - 오류 처리
 
+오류 처리는 입력이 이상하거나 디바이스가 실패할지도 모르는 상황에 사용된다. 이는 프로그램에 반드시 필요한 요소중 하나일 뿐이지만, 깨끗한 코드와 밀접한 연관성이 있다. 오류처리로 인해 프로그램 논리를 이해하기 어려워진다면 깨끗한 코드가 아니다. 따라서 우아한 오류처리 기법 및 고려사항을 숙지해야한다.
+
+### 오류 코드보다 예외를 사용하라 
+
+앞서 함수 챕터, '명령과 조회를 분리하라'에서 보았듯이 오류 코드 보다는 예외를 사용하는 것이 좋다. 예외를 사용하면 논리가 오류와 뒤섞이지 않으므로 호출자 코드가 더 깔끔해진다.
+
+### Try-Catch-Finally 문 부터 작성하라
+
+try 블록에 들어가는 코드를 실행하면 어느 시점에서든 실행이 중단된 후 catch 블록으로 넘어갈수 있다. try블록에서 무슨일이 생기든지 catch 블록은 프로그램 상태를 일관성 있게 유지해야한다. 그러므로 예외가 발생할 코드를 짤 때는 try-catch-finally 문으로 시작하는 편이 낫다.
+
+다음 예제는 파일을 열어 직렬화된 객체 몇개를 읽어 들이는 코드의 단위테스트이다.
+
+```java
+// 테스트 코드
+@Test(expected = StorageException.class)
+public void retrieveSectionShouldThrowOnInvalidFileName() {
+  sectionStore.retrieveSection("invalid - file")
+}
+
+// 실제 코드
+public List<RecordedGrip> retrieveSection(String sectionName) {
+  // 실제로 구현할 때까지 비어 있는 더미를 반환한다.
+  return new ArrayList<RecordedGrip>();
+}
+```
+
+그런데 코드가 예외를 던지지 않으므로 단위테스트는 실패한다. 잘못된 파일 접근을 시도하게 구현을 변경한다.
+
+```java
+public List<RecordedGrip> retrieveSecion(String sectionName) {
+  try {
+    FileInputStream stream = new FileInputStream(sectionName);
+  } catch (Exception e) {
+    throw new StorageException("retrieval error", e);
+  }
+  return new ArrayList<RecordedGrip>();
+}
+```
+
+이제 코드는 예외를 던지므로 테스트가 성공한다. 예외 유형을 좁혀 Exception을 FileNotFoundException으로 변경해도 좋다. TDD를 기반으로 코드를 작성할때는, 먼저 예외를 일으키는 테스트 케이스를 작성한 후 테스트를 통과하게 코드를 작성하는 방법을 권장한다.
+
+### 예외에 의미를 제공하라
+
+자바는 모든 예외에 호출 스택을 제공하지만 실패한 코드의 의도를 파악하려면 호출 스택만으로 부족하다. 따라서 오류 메세지에 정보를 담아 예외와 함께 던지자. 로깅 기능을 사용하면 catch 블록에서 오류를 기록하도록 충분한 정보를 넘겨준다.
+
+### 정상 흐름을 정의하라
+
+앞의 지침을 잘 따르면 비즈니스 논리와 오류처리가 잘 분리된다. 그러나 때로는 중단이 적합하지 않은 때도 있다.
+다음은 비용 청구 애플리케이션에서 총계를 계산하는 허술한 코드이다
+
+```java
+try {
+  MealExpenses expenses = expenseReportDAO.getMeals(employee.getID());
+  m_total += expenses.getTotal();
+} catch(MealExpensesNotFound e) {
+  m_total += getMealPerDiem();
+}
+```
+조건은 다음과 같다
+
+1. 위에서 식비를 비용으로 청구했다면 직원이 청구한 식비를 총계에서 더한다. 
+2. 식비를 비용으로 청구하지 않았다면 일일 기본식비를 총계에서 더한다
+
+그런데 예외가 논리를 따라가기 어렵게 만든다. 특수한 상황을 처리할 필요가 없다면 더 간결해 질 것이다
+
+```java
+  MealExpenses expenses = expenseReportDAO.getMeals(employee.getID());
+  m_total += expenses.getTotal();
+```
+
+ExpenseReprtDAO를 고쳐 언제나 MealExpense 객체를 반환하고, 청구할 식비가 ㅇ벗다면 일일 기본 식비를 반환하는 MealExpense 객체를 반환하면 위의 간결한 코드는 가능해진다. 
+
+```java
+public class PerDiemMealExpenses implements MealExpenses {
+  public int getTotal() {
+    // 기본값으로 일일 기본 식비를 반환한다.
+  }
+}
+```
+
+이를 특수 사례 패턴이라고 부른다. 클래스를 만들거나 객체를 조작해 특수사례를 처리하는 방식이다. 그러면 클래스나 객체가 예외적인 상황을 캡슐화해서 처리하므로 클라이언트 코드가 예외 상황을 처리할 필요가 없어진다.
+
+### null을 반환하지 마라
+
+```java
+List<Employee> employees = getEmployees();
+if (employees != null) {
+  for(Employee : employees) {
+    totalPay += e.getPay();Ï
+  }
+}
+```
+
+위 코드에서는 getEmployees 는 null을 반환한다. 그러나 getEmployees가 빈 리스트를 반환한다면 코드가 훨씬 깔끔해진다
+
+```java
+List<Employee> employees = getEmployees();
+for(Employee : employees) {
+  totalPay += e.getPay();Ï
+}
+```
+
+자바에는 Collections.emptyList()가 있어서 읽기 전용 리스트를 반환한다.
+
+```java
+List<Employee> employees = getEmployees() {
+  if(...직원이 없다면...)
+     return Collections.emptyList();
+}
+```
+
+### null을 전달하지 마라
+
+누군가 null을 전달하고, 그 값을 참조하려고 하면 nullPointerException이 발생한다. 따라서 애초에 null값을 넘기지 못하도록 정의하는게 합리적이다. 이런 정책을 따르면 그만큼 부주의한 실수를 저지를 확률도 작어진다.
+ 
+
 ## Chapter8 - 경계
 
 ## Chapter9 - 단위 테스트
